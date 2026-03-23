@@ -10,14 +10,16 @@ COPY . .
 RUN npm run build
 
 # ---- Production stage ----
-FROM nginx:alpine AS production
+FROM node:20-alpine AS production
 
-# Copy nginx configuration
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+WORKDIR /app
+
+# Lightweight static file server
+RUN npm install -g serve
 
 # Copy built assets
-COPY --from=builder /app/dist /usr/share/nginx/html
+COPY --from=builder /app/dist ./dist
 
-EXPOSE 80
+EXPOSE 3000
 
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["sh", "-c", "serve -s dist -l ${PORT:-3000}"]

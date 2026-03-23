@@ -13,6 +13,9 @@ import reportRoutes from './routes/reports';
 const app = express();
 const PORT = process.env.PORT || 3001;
 
+// Railway runs behind proxy; required for correct client IP handling in rate-limit.
+app.set('trust proxy', 1);
+
 // Security headers
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' }

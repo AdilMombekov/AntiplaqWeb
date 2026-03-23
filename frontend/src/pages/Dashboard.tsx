@@ -90,7 +90,15 @@ export default function Dashboard() {
   const queryClient = useQueryClient();
 
   const userStr = localStorage.getItem('user');
-  const user = userStr ? JSON.parse(userStr) : null;
+  let user: any = null;
+  if (userStr) {
+    try {
+      user = JSON.parse(userStr);
+    } catch {
+      localStorage.removeItem('user');
+      localStorage.removeItem('token');
+    }
+  }
 
   const { data, isLoading } = useQuery({
     queryKey: ['documents'],

@@ -23,7 +23,14 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const status = error.response?.status;
+    const message = error.response?.data?.error;
+    const shouldLogout =
+      status === 401 &&
+      (message === 'Недействительный токен авторизации' ||
+        message === 'Токен авторизации не предоставлен');
+
+    if (shouldLogout) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
       window.location.href = '/login';

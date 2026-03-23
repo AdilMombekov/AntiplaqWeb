@@ -11,7 +11,15 @@ export default function Header() {
 
   const token = localStorage.getItem('token');
   const userStr = localStorage.getItem('user');
-  const user = userStr ? JSON.parse(userStr) : null;
+  let user: any = null;
+  if (userStr) {
+    try {
+      user = JSON.parse(userStr);
+    } catch {
+      localStorage.removeItem('user');
+      localStorage.removeItem('token');
+    }
+  }
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
