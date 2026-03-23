@@ -30,7 +30,6 @@ router.post('/register', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Некорректный формат email' });
     }
 
-    // Check if email already exists
     const existingUser = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
     if (existingUser) {
       return res.status(409).json({ error: 'Пользователь с таким email уже существует' });
@@ -103,6 +102,116 @@ router.get('/me', authMiddleware, (req: AuthRequest, res: Response) => {
   } catch (err: any) {
     console.error('Me error:', err);
     res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
+
+// PUT /api/auth/profile
+router.put('/profile', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const { name, email } = req.body;
+
+    if (!name && !email) {
+      return res.status(400).json({ error: 'Укажите хотя бы одно поле для обновления' });
+    }
+
+    if (name && name.trim().length < 2) {
+      return res.status(400).json({ error: 'Имя должно содержать не менее 2 символов' });
+    }
+
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ error: 'Некорректный формат email' });
+    }
+
+    if (email) {
+      const existing = db.prepare('SELECT id FROM users WHERE email = ? AND id != ?').get(email.toLowerCase(), req.userId!);
+      if (existing) {
+        return res.status(409).json({ error: 'Этот email уже используется другим пользователем' });
+      }
+    }
+
+    const current = db.prepare('SELECT name, email FROM users WHERE id = ?').get(req.userId!) as any;
+    if (!current) {
+      return res.status(404).json({ error: 'Пользователь не найден' });
+    }
+
+    db.prepare(`
+      UPDATE users SET
+        name = ?,
+        email = ?
+      WHERE id = ?
+    `).run(
+      name?.trim() || current.name,
+      email?.toLowerCase() || current.email,
+      req.userId
+    );
+
+    const updated = db.prepare('SELECT id, email, name, plan, checks_used, checks_limit, created_at FROM users WHERE id = ?').get(req.userId!) as any;
+
+    res.json({ user: updated });
+  } catch (err: any) {
+    console.error('Profile update error:', err);
+    res.status(500).json({ error: 'Ошибка обновления профиля' });
+  }
+});
+
+// PUT /api/auth/password
+router.put('/password', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: 'Укажите текущий и новый пароль' });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({ error: 'Новый пароль должен содержать не менее 6 символов' });
+    }
+
+    const user = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.userId!) as any;
+    if (!user) {
+      return res.status(404).json({ error: 'Пользователь не найден' });
+    }
+
+    const passwordValid = await bcrypt.compare(currentPassword, user.password_hash);
+    if (!passwordValid) {
+      return res.status(401).json({ error: 'Неверный текущий пароль' });
+    }
+
+    const newHash = await bcrypt.hash(newPassword, 12);
+    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newHash, req.userId!);
+
+    res.json({ success: true });
+  } catch (err: any) {
+    console.error('Password change error:', err);
+    res.status(500).json({ error: 'Ошибка изменения пароля' });
+  }
+});
+
+// DELETE /api/auth/account
+router.delete('/account', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const { password } = req.body;
+
+    if (!password) {
+      return res.status(400).json({ error: 'Для удаления аккаунта введите пароль' });
+    }
+
+    const user = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.userId!) as any;
+    if (!user) {
+      return res.status(404).json({ error: 'Пользователь не найден' });
+    }
+
+    const passwordValid = await bcrypt.compare(password, user.password_hash);
+    if (!passwordValid) {
+      return res.status(401).json({ error: 'Неверный пароль' });
+    }
+
+    db.prepare('DELETE FROM users WHERE id = ?').run(req.userId!);
+
+    res.json({ success: true });
+  } catch (err: any) {
+    console.error('Delete account error:', err);
+    res.status(500).json({ error: 'Ошибка удаления аккаунта' });
   }
 });
 

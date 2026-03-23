@@ -41,6 +41,15 @@ export const authAPI = {
     apiClient.post('/auth/login', data),
 
   me: () => apiClient.get('/auth/me'),
+
+  updateProfile: (data: { name?: string; email?: string }) =>
+    apiClient.put('/auth/profile', data),
+
+  changePassword: (data: { currentPassword: string; newPassword: string }) =>
+    apiClient.put('/auth/password', data),
+
+  deleteAccount: (data: { password: string }) =>
+    apiClient.delete('/auth/account', { data }),
 };
 
 // Documents API

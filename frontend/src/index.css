@@ -32,6 +32,14 @@
   .input-field {
     @apply w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all;
   }
+
+  .input {
+    @apply w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all;
+  }
+
+  .card-2xl {
+    @apply bg-white rounded-2xl shadow-sm border border-gray-100 p-8;
+  }
 }
 
 /* Circular progress */

@@ -101,15 +101,6 @@ router.post('/upload', authMiddleware, upload.single('file'), async (req: AuthRe
       VALUES (?, ?, ?, ?, ?)
     `).run(documentId, req.file.originalname, 'user_upload', text, '');
 
-    // We also need a document_texts table - create it if needed
-    db.exec(`
-      CREATE TABLE IF NOT EXISTS document_texts (
-        document_id TEXT PRIMARY KEY,
-        text_content TEXT NOT NULL,
-        FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE
-      )
-    `);
-
     db.prepare(`
       INSERT OR REPLACE INTO document_texts (document_id, text_content) VALUES (?, ?)
     `).run(documentId, text);

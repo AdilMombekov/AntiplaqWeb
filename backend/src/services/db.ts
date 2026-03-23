@@ -63,6 +63,12 @@ db.exec(`
     shingles TEXT NOT NULL,
     created_at TEXT DEFAULT (datetime('now'))
   );
+
+  CREATE TABLE IF NOT EXISTS document_texts (
+    document_id TEXT PRIMARY KEY,
+    text_content TEXT NOT NULL,
+    FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE
+  );
 `);
 
 export default db;

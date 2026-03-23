@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Menu, X, ChevronDown, FileText, User, LogOut, LayoutDashboard } from 'lucide-react';
+import { Menu, X, ChevronDown, FileText, User, LogOut, LayoutDashboard, Settings } from 'lucide-react';
 
 export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -103,6 +103,14 @@ export default function Header() {
                       <FileText className="w-4 h-4" />
                       Проверить документ
                     </Link>
+                    <Link
+                      to="/profile"
+                      className="flex items-center gap-2 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50"
+                      onClick={() => setUserDropdownOpen(false)}
+                    >
+                      <Settings className="w-4 h-4" />
+                      Настройки
+                    </Link>
                     <hr className="my-1 border-gray-100" />
                     <button
                       onClick={handleLogout}
@@ -167,6 +175,14 @@ export default function Header() {
                 >
                   <LayoutDashboard className="w-4 h-4" />
                   Личный кабинет
+                </Link>
+                <Link
+                  to="/profile"
+                  className="px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 rounded-lg flex items-center gap-2"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <Settings className="w-4 h-4" />
+                  Настройки
                 </Link>
                 <button
                   onClick={handleLogout}
