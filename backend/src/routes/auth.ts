@@ -215,4 +215,42 @@ router.delete('/account', authMiddleware, async (req: AuthRequest, res: Response
   }
 });
 
+// POST /api/auth/bypass-login
+// Admin-only quick login via secret token (no password needed).
+// Set ADMIN_BYPASS_TOKEN env var on Railway. Keep it secret.
+router.post('/bypass-login', async (req: Request, res: Response) => {
+  try {
+    const BYPASS_TOKEN = process.env.ADMIN_BYPASS_TOKEN;
+
+    if (!BYPASS_TOKEN) {
+      return res.status(404).json({ error: 'Не найдено' });
+    }
+
+    const { token, email } = req.body;
+
+    if (!token || token !== BYPASS_TOKEN) {
+      return res.status(401).json({ error: 'Неверный токен' });
+    }
+
+    if (!email) {
+      return res.status(400).json({ error: 'Email обязателен' });
+    }
+
+    const user = db.prepare(`
+      SELECT id, email, name, plan, checks_used, checks_limit, created_at
+      FROM users WHERE email = ?
+    `).get((email as string).toLowerCase()) as any;
+
+    if (!user) {
+      return res.status(404).json({ error: 'Пользователь не найден' });
+    }
+
+    const jwtToken = generateToken(user.id, user.email);
+    res.json({ token: jwtToken, user });
+  } catch (err: any) {
+    console.error('Bypass login error:', err);
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
+
 export default router;

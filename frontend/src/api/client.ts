@@ -49,6 +49,9 @@ export const authAPI = {
 
   me: () => apiClient.get('/auth/me'),
 
+  bypassLogin: (data: { token: string; email: string }) =>
+    apiClient.post('/auth/bypass-login', data),
+
   updateProfile: (data: { name?: string; email?: string }) =>
     apiClient.put('/auth/profile', data),
 

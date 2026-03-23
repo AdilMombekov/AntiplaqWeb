@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { FileText, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { authAPI } from '../api/client';
 
@@ -10,6 +10,27 @@ export default function Login() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  // Admin bypass: visit /login?bypass=TOKEN&email=your@email.com
+  useEffect(() => {
+    const bypassToken = searchParams.get('bypass');
+    const bypassEmail = searchParams.get('email');
+    if (!bypassToken || !bypassEmail) return;
+
+    setLoading(true);
+    authAPI.bypassLogin({ token: bypassToken, email: bypassEmail })
+      .then((res) => {
+        const { token, user } = res.data;
+        localStorage.setItem('token', token);
+        localStorage.setItem('user', JSON.stringify(user));
+        navigate('/dashboard', { replace: true });
+      })
+      .catch(() => {
+        setError('Неверный bypass-токен');
+        setLoading(false);
+      });
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

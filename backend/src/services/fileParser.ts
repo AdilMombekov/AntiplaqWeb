@@ -1,7 +1,6 @@
 import fs from 'fs';
 import path from 'path';
 import mammoth from 'mammoth';
-import pdfParse from 'pdf-parse';
 
 export async function parseFile(filePath: string, mimeType: string): Promise<string> {
   const ext = path.extname(filePath).toLowerCase();
@@ -32,8 +31,21 @@ async function parseDocx(filePath: string): Promise<string> {
 
 async function parsePdf(filePath: string): Promise<string> {
   const dataBuffer = fs.readFileSync(filePath);
-  const data = await pdfParse(dataBuffer);
-  return cleanText(data.text);
+  try {
+    // Dynamic require avoids pdf-parse's test-file side-effect on module load
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const pdfParse = require('pdf-parse');
+    const data = await pdfParse(dataBuffer);
+    const text = cleanText(data.text);
+    if (!text || text.trim().length < 10) {
+      throw new Error('PDF не содержит извлекаемого текста. Возможно, это сканированный документ — попробуйте DOCX или TXT.');
+    }
+    return text;
+  } catch (err: any) {
+    const msg: string = err?.message || String(err);
+    if (msg.includes('не содержит')) throw err;
+    throw new Error(`Не удалось прочитать PDF: ${msg}. Попробуйте сохранить файл в формате DOCX или TXT.`);
+  }
 }
 
 async function parseRtf(filePath: string): Promise<string> {

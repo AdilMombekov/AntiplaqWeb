@@ -20,6 +20,7 @@ export default function CheckDocument() {
   const [progress, setProgress] = useState(0);
   const [stage, setStage] = useState<'upload' | 'parse' | 'analyze' | 'done'>('upload');
   const [error, setError] = useState('');
+  const [limitReached, setLimitReached] = useState(false);
   const navigate = useNavigate();
 
   const validateFile = (f: File): string | null => {
@@ -86,7 +87,12 @@ export default function CheckDocument() {
         navigate(`/report/${response.data.documentId}`);
       }, 500);
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Ошибка загрузки. Попробуйте снова.');
+      const data = err.response?.data;
+      if (err.response?.status === 403 && data?.upgradeRequired) {
+        setLimitReached(true);
+      } else {
+        setError(data?.error || 'Ошибка загрузки. Попробуйте снова.');
+      }
       setUploading(false);
       setProgress(0);
       setStage('upload');
@@ -112,6 +118,19 @@ export default function CheckDocument() {
           <ArrowLeft className="w-4 h-4" />
           Назад в кабинет
         </Link>
+
+        {limitReached && (
+          <div className="mb-6 p-5 bg-amber-50 border border-amber-300 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center gap-4">
+            <AlertCircle className="w-8 h-8 text-amber-500 flex-shrink-0" />
+            <div className="flex-1">
+              <div className="font-semibold text-amber-800 mb-1">Лимит проверок исчерпан</div>
+              <div className="text-sm text-amber-700">Вы использовали все проверки бесплатного тарифа. Перейдите на платный план для продолжения.</div>
+            </div>
+            <Link to="/pricing" className="btn-primary text-sm whitespace-nowrap">
+              Выбрать тариф
+            </Link>
+          </div>
+        )}
 
         <div className="text-center mb-8">
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Проверка документа</h1>
