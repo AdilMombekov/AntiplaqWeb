@@ -95,8 +95,9 @@ export default function Dashboard() {
     try {
       user = JSON.parse(userStr);
     } catch {
+      // User JSON malformed — clear only user data, keep token intact.
+      // Token validity is checked by the server on each request.
       localStorage.removeItem('user');
-      localStorage.removeItem('token');
     }
   }
 

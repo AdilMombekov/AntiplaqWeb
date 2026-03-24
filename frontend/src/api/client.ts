@@ -19,9 +19,21 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor: handle auth errors
+// Response interceptor: validate content-type and handle auth errors
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    // Guard: if the server returned HTML instead of JSON, VITE_API_URL is wrong.
+    const ct = response.headers['content-type'] || '';
+    if (ct.includes('text/html') && typeof response.data === 'string') {
+      return Promise.reject(
+        new Error(
+          'Сервер вернул HTML вместо JSON. Проверьте переменную VITE_API_URL — ' +
+          'она должна указывать на бэкенд, а не на фронтенд.'
+        )
+      );
+    }
+    return response;
+  },
   (error) => {
     const status = error.response?.status;
     const message = error.response?.data?.error;
@@ -48,6 +60,9 @@ export const authAPI = {
     apiClient.post('/auth/login', data),
 
   me: () => apiClient.get('/auth/me'),
+
+  bypassLogin: (data: { token: string; email: string }) =>
+    apiClient.post('/auth/bypass-login', data),
 
   updateProfile: (data: { name?: string; email?: string }) =>
     apiClient.put('/auth/profile', data),
