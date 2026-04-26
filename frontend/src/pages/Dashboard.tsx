@@ -112,7 +112,7 @@ export default function Dashboard() {
   const documents = data || [];
 
   const uploadMutation = useMutation({
-    mutationFn: (file: File) => documentsAPI.upload(file, setUploadProgress),
+    mutationFn: (file: File) => documentsAPI.upload(file, undefined, setUploadProgress),
     onSuccess: (response) => {
       queryClient.invalidateQueries({ queryKey: ['documents'] });
       setUploadProgress(0);

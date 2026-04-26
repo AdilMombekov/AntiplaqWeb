@@ -49,6 +49,8 @@ const upload = multer({
 });
 
 // POST /api/documents/upload
+// Body fields (multipart): file, title?, authors? (JSON array), organization?,
+//   department?, supervisorName?, docType?, languages? (JSON array)
 router.post('/upload', authMiddleware, upload.single('file'), async (req: AuthRequest, res: Response) => {
   if (!req.file) {
     return res.status(400).json({ error: 'Файл не предоставлен' });
@@ -58,7 +60,6 @@ router.post('/upload', authMiddleware, upload.single('file'), async (req: AuthRe
   const filePath = req.file.path;
 
   try {
-    // Check user's check limit
     const user = db.prepare('SELECT plan, checks_used, checks_limit FROM users WHERE id = ?').get(req.userId) as any;
     if (!user) {
       return res.status(404).json({ error: 'Пользователь не найден' });
@@ -72,11 +73,36 @@ router.post('/upload', authMiddleware, upload.single('file'), async (req: AuthRe
       });
     }
 
-    // Create document record
+    // Parse metadata from body
+    const metaTitle        = req.body?.title || req.file.originalname;
+    const metaAuthors      = safeJsonParse(req.body?.authors, []);
+    const metaOrganization = req.body?.organization || '';
+    const metaDepartment   = req.body?.department || '';
+    const metaSupervisor   = req.body?.supervisorName || '';
+    const metaDocType      = req.body?.docType || 'other';
+    const metaLanguages    = safeJsonParse(req.body?.languages, ['ru']);
+
     db.prepare(`
       INSERT INTO documents (id, user_id, filename, original_name, file_size, status)
       VALUES (?, ?, ?, ?, ?, 'processing')
     `).run(documentId, req.userId, req.file.filename, req.file.originalname, req.file.size);
+
+    // Save metadata
+    const metaId = uuidv4();
+    db.prepare(`
+      INSERT INTO document_metadata
+        (id, document_id, title, authors_json, organization, department, supervisor, doc_type, languages)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      metaId, documentId,
+      metaTitle,
+      JSON.stringify(metaAuthors),
+      metaOrganization,
+      metaDepartment,
+      metaSupervisor,
+      metaDocType,
+      JSON.stringify(metaLanguages)
+    );
 
     // Parse file text
     let text: string;
@@ -95,7 +121,6 @@ router.post('/upload', authMiddleware, upload.single('file'), async (req: AuthRe
     const wordCount = getWordCount(text);
     const charCount = getCharCount(text);
 
-    // Save document text for future corpus comparisons
     db.prepare(`
       INSERT OR REPLACE INTO corpus_documents (id, title, source, content, shingles)
       VALUES (?, ?, ?, ?, ?)
@@ -105,18 +130,23 @@ router.post('/upload', authMiddleware, upload.single('file'), async (req: AuthRe
       INSERT OR REPLACE INTO document_texts (document_id, text_content) VALUES (?, ?)
     `).run(documentId, text);
 
-    // Update word/char counts
     db.prepare(`
       UPDATE documents SET word_count = ?, char_count = ? WHERE id = ?
     `).run(wordCount, charCount, documentId);
 
-    // Run plagiarism check
-    const result = await checkPlagiarism(text, documentId);
+    // Read DOCX buffer for white-char detection if applicable
+    const isDocx = path.extname(req.file.originalname).toLowerCase() === '.docx';
+    const docxBuffer = isDocx ? fs.readFileSync(filePath) : undefined;
 
-    // Save report
+    // Run plagiarism check with new scoring engine
+    const result = await checkPlagiarism(text, documentId, docxBuffer);
+
+    // Save legacy report (for backward compat)
     const reportId = uuidv4();
     db.prepare(`
-      INSERT INTO reports (id, document_id, originality, borrowing, citation, ai_probability, has_suspicious_formatting, sources, highlighted_text)
+      INSERT INTO reports
+        (id, document_id, originality, borrowing, citation, ai_probability,
+         has_suspicious_formatting, sources, highlighted_text)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       reportId,
@@ -130,13 +160,38 @@ router.post('/upload', authMiddleware, upload.single('file'), async (req: AuthRe
       JSON.stringify(result.highlightedText)
     );
 
-    // Update document status and increment user's check counter
+    // Save StrikePlagiarism scores
+    const scoresId = uuidv4();
+    db.prepare(`
+      INSERT OR REPLACE INTO check_scores
+        (id, document_id, kp1, ku, kts, ksts, word_count, char_count,
+         letter_substitution, intervals, microspaces, white_chars, smart_marks, is_suspicious)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      scoresId, documentId,
+      result.scores.kp1,
+      result.scores.ku,
+      result.scores.kts,
+      result.scores.ksts,
+      result.scores.wordCount,
+      result.scores.charCount,
+      result.fraud.letterSubstitution,
+      result.fraud.intervals,
+      result.fraud.microspaces,
+      result.fraud.whiteChars,
+      result.fraud.smartMarks,
+      result.fraud.isSuspicious ? 1 : 0
+    );
+
     db.prepare("UPDATE documents SET status = 'completed' WHERE id = ?").run(documentId);
     db.prepare('UPDATE users SET checks_used = checks_used + 1 WHERE id = ?').run(req.userId);
 
     res.status(201).json({
       documentId,
       reportId,
+      scores: result.scores,
+      fraud: result.fraud,
+      // Legacy
       originality: result.originality,
       borrowing: result.borrowing,
       citation: result.citation,
@@ -144,14 +199,21 @@ router.post('/upload', authMiddleware, upload.single('file'), async (req: AuthRe
     });
   } catch (err: any) {
     console.error('Upload error:', err);
-
     try {
       db.prepare("UPDATE documents SET status = 'error' WHERE id = ?").run(documentId);
-    } catch (dbErr) {}
-
+    } catch {}
     res.status(500).json({ error: 'Ошибка обработки файла: ' + err.message });
   }
 });
+
+function safeJsonParse(val: any, fallback: any) {
+  if (!val) return fallback;
+  try {
+    return JSON.parse(val);
+  } catch {
+    return fallback;
+  }
+}
 
 // GET /api/documents
 router.get('/', authMiddleware, (req: AuthRequest, res: Response) => {

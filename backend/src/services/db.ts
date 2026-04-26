@@ -51,6 +51,7 @@ db.exec(`
     has_suspicious_formatting INTEGER DEFAULT 0,
     sources TEXT DEFAULT '[]',
     highlighted_text TEXT DEFAULT '[]',
+    stylometry_json TEXT DEFAULT NULL,
     created_at TEXT DEFAULT (datetime('now')),
     FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE
   );
@@ -68,6 +69,46 @@ db.exec(`
     document_id TEXT PRIMARY KEY,
     text_content TEXT NOT NULL,
     FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS applied_patches (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    sequence INTEGER NOT NULL,
+    applied_at TEXT DEFAULT (datetime('now'))
+  );
+
+  -- Migration 003: StrikePlagiarism-compatible metadata and scores
+  CREATE TABLE IF NOT EXISTS document_metadata (
+    id TEXT PRIMARY KEY,
+    document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    title TEXT,
+    authors_json TEXT DEFAULT '[]',
+    organization TEXT,
+    department TEXT,
+    supervisor TEXT,
+    doc_type TEXT DEFAULT 'other',
+    languages TEXT DEFAULT '["ru"]',
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS check_scores (
+    id TEXT PRIMARY KEY,
+    document_id TEXT NOT NULL UNIQUE REFERENCES documents(id) ON DELETE CASCADE,
+    kp1 REAL DEFAULT 0,
+    ku REAL DEFAULT 100,
+    kts REAL DEFAULT 0,
+    ksts REAL DEFAULT 0,
+    word_count INTEGER DEFAULT 0,
+    char_count INTEGER DEFAULT 0,
+    letter_substitution INTEGER DEFAULT 0,
+    intervals INTEGER DEFAULT 0,
+    microspaces INTEGER DEFAULT 0,
+    white_chars INTEGER DEFAULT 0,
+    smart_marks INTEGER DEFAULT 0,
+    is_suspicious INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT (datetime('now'))
   );
 `);
 

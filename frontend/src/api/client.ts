@@ -74,11 +74,33 @@ export const authAPI = {
     apiClient.delete('/auth/account', { data }),
 };
 
+export interface UploadMetadata {
+  title?: string;
+  authors?: Array<{ name: string; customId?: string }>;
+  organization?: string;
+  department?: string;
+  supervisorName?: string;
+  docType?: 'dissertation' | 'article' | 'coursework' | 'other';
+  languages?: string[];
+}
+
 // Documents API
 export const documentsAPI = {
-  upload: (file: File, onProgress?: (percent: number) => void) => {
+  upload: (
+    file: File,
+    meta?: UploadMetadata,
+    onProgress?: (percent: number) => void
+  ) => {
     const formData = new FormData();
     formData.append('file', file);
+    if (meta?.title)          formData.append('title',          meta.title);
+    if (meta?.authors)        formData.append('authors',        JSON.stringify(meta.authors));
+    if (meta?.organization)   formData.append('organization',   meta.organization);
+    if (meta?.department)     formData.append('department',     meta.department);
+    if (meta?.supervisorName) formData.append('supervisorName', meta.supervisorName);
+    if (meta?.docType)        formData.append('docType',        meta.docType);
+    if (meta?.languages)      formData.append('languages',      JSON.stringify(meta.languages));
+
     return apiClient.post('/documents/upload', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
       onUploadProgress: (event) => {
@@ -86,7 +108,7 @@ export const documentsAPI = {
           const percent = Math.round((event.loaded * 100) / event.total);
           onProgress(percent);
         }
-      }
+      },
     });
   },
 
@@ -100,4 +122,8 @@ export const documentsAPI = {
 // Reports API
 export const reportsAPI = {
   get: (documentId: string) => apiClient.get(`/reports/${documentId}`),
+
+  // Download PDF — returns binary arraybuffer
+  getPdf: (documentId: string) =>
+    apiClient.get(`/reports/${documentId}/pdf`, { responseType: 'arraybuffer' }),
 };
